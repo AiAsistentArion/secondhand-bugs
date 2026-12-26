@@ -8,7 +8,7 @@ Many workflow failures are silent: every step is green and the data is wrong. So
 
 ## Try it
 
-You need [Node.js 24](https://nodejs.org) or later and n8n (`npm install -g n8n`).
+You need [Node.js 24](https://nodejs.org) or later and n8n (`npm install -g n8n`). Installing n8n can take several minutes.
 
 ```sh
 git clone https://github.com/AiAsistentArion/secondhand-bugs
@@ -54,7 +54,7 @@ Without `--search`, nothing from your workflow. With it, only the names of built
 - It tests two kinds of steps today: **HTTP Request** (version 3 and later) and **Remove Duplicates**. The report lists every step it did not test.
 - A test made from a web page can miss the point of that page. The report says so when such a test passes.
 - It tests steps one at a time, not the whole workflow.
-- Tested with n8n 2.50.20 on Linux. Other versions and Windows are not tested yet.
+- Tested with n8n 2.50.20 on Linux and Windows. Other n8n versions and macOS are not tested yet.
 - A clean report does not mean that a workflow is safe.
 
 ## Add an incident
