@@ -1,0 +1,14 @@
+{
+  "name": "Orders to customers",
+  "nodes": [
+    { "id": "1", "name": "Every morning", "type": "n8n-nodes-base.scheduleTrigger", "typeVersion": 1.2, "position": [0, 0], "parameters": {} },
+    { "id": "2", "name": "Get orders", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [200, 0], "parameters": { "url": "https://shop.example/orders", "options": {} } },
+    { "id": "3", "name": "One row per customer", "type": "n8n-nodes-base.removeDuplicates", "typeVersion": 2, "position": [400, 0], "parameters": { "compare": "selectedFields", "fieldsToCompare": "email", "options": {} } },
+    { "id": "4", "name": "Create invoice", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [600, 0], "retryOnFail": true, "onError": "continueErrorOutput", "parameters": { "method": "POST", "url": "https://billing.example/invoices", "options": { "response": { "response": { "responseFormat": "json" } } } } }
+  ],
+  "connections": {
+    "Every morning": { "main": [[{ "node": "Get orders", "type": "main", "index": 0 }]] },
+    "Get orders": { "main": [[{ "node": "One row per customer", "type": "main", "index": 0 }]] },
+    "One row per customer": { "main": [[{ "node": "Create invoice", "type": "main", "index": 0 }]] }
+  }
+}

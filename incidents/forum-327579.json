@@ -1,0 +1,9 @@
+{
+  "id": "forum-327579",
+  "title": "One failed item makes the whole batch go out again",
+  "source": "https://community.n8n.io/t/retry-re-sent-49-emails-that-had-already-gone-out-and-node-retry-on-fail-marked-it-as-success/327579",
+  "reported": "2026-11-08",
+  "shape": "http-retry-batch",
+  "trigger": { "status": 503, "body": "{\"error\":\"busy\"}" },
+  "control": { "status": 200, "body": "{\"ok\":true}" }
+}

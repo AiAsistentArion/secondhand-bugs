@@ -1,0 +1,15 @@
+{
+  "id": "n8n-26925",
+  "title": "Long whole numbers lose their last digits",
+  "source": "https://github.com/n8n-io/n8n/issues/26925",
+  "reported": "2026-03-12",
+  "shape": "http-response",
+  "trigger": {
+    "status": 200,
+    "body": "{\"id\":7615917337495251231}"
+  },
+  "control": {
+    "status": 200,
+    "body": "{\"id\":7615917337}"
+  }
+}
