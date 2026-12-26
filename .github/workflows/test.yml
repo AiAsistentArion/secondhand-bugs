@@ -19,7 +19,14 @@ jobs:
         with:
           node-version: 24
       - run: npm test
-      - run: npm install -g n8n@2.50.20
+      # On Windows the work drive is much faster than the system drive, where npm installs by default.
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "NPM_CONFIG_PREFIX=D:\\npm" >> "$GITHUB_ENV"
+          echo "NPM_CONFIG_CACHE=D:\\npm-cache" >> "$GITHUB_ENV"
+          echo "D:\\npm" >> "$GITHUB_PATH"
+      - run: npm install -g n8n@2.50.20 --no-audit --no-fund
       - run: npm run test:live
       - run: node bin/secondhand-bugs.mjs examples/orders.json --html report.html || test $? -eq 1
         shell: bash
