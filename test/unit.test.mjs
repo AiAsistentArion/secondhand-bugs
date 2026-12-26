@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { readWorkflows } from '../src/workflow.mjs';
 import { SHAPES, dedupeItems } from '../src/shapes.mjs';
 import { checkIncident, loadLibrary } from '../src/incidents.mjs';
-import { buildWorkflow, plan, verdict } from '../src/check.mjs';
+import { buildWorkflow, checkMake, plan, verdict } from '../src/check.mjs';
 import { discover, queries } from '../src/exa.mjs';
 import { startMock } from '../src/mock.mjs';
 import { toHtml, toText, summary } from '../src/report.mjs';
@@ -99,7 +99,7 @@ test('a failing ordinary case cancels the finding', () => {
 });
 
 test('refuses incidents that are not plain test data', () => {
-  assert.equal(loadLibrary().length, 8);
+  assert.equal(loadLibrary().length, 9);
   assert.ok(checkIncident(incident()).incident);
   for (const bad of [null, {}, incident({ source: 'javascript:alert(1)' }), incident({ shape: 'constructor' }), incident({ id: '../x' }), incident({ trigger: { status: 200, body: 'not json' } }),
     incident({ trigger: { status: 500, body: '{}' } }), incident({ trigger: { status: 204, body: '' } }), incident({ control: { status: 200, body: '{"a":1}' } }), incident({ trigger: { status: 200, body: `"${'x'.repeat(20000)}"` } }), incident({ shape: 'dedupe' })]) {
@@ -146,9 +146,57 @@ test('the stand-in API counts requests and forgets them', async () => {
 
 test('reports escape text and never say safe', () => {
   const [node] = read(http({ name: '<img src=x>' }))[0].nodes;
-  const data = { title: '<b>', n8n: '1', results: [{ workflow: 'W', node, incident: incident(), status: 'silent', detail: '<script>' }], untested: [], reading: [{ title: '<i>', url: 'javascript:1' }] };
+  const data = { title: '<b>', engine: 'n8n 1', results: [{ workflow: 'W', node, incident: incident(), status: 'silent', detail: '<script>' }], untested: [], reading: [{ title: '<i>', url: 'javascript:1' }] };
   const html = toHtml(data);
   assert.ok(!/<script>|<img|<i>|href="javascript/.test(html));
   assert.match(toText(data), /does not mean that the workflow is safe/);
   assert.equal(summary(data).hits, 1);
+});
+
+const mod = (id, module, extra = {}) => ({ id, module, version: 3, parameters: {}, mapper: {}, ...extra });
+const call = (handleErrors, extra = {}) => mod(2, 'http:ActionSendData', { parameters: { handleErrors }, ...extra });
+const make = (...flow) => readWorkflows(file({ name: 'M', flow, metadata: {} }));
+const makeResult = (...flow) => checkMake(plan(make(...flow), loadLibrary()).pairs).map((r) => [r.status, r.detail]);
+
+test('reads Make blueprints, also inside routes and API answers', () => {
+  const flow = [mod(1, 'gateway:CustomWebHook'), mod(3, 'builtin:BasicRouter', { mapper: null, routes: [{ flow: [call(false)] }, {}] })];
+  const names = (w) => w[0].nodes.map((n) => n.type);
+  const want = ['gateway:CustomWebHook', 'builtin:BasicRouter', 'http:ActionSendData'];
+  assert.deepEqual(names(make(...flow)), want);
+  assert.deepEqual(names(readWorkflows(file({ blueprint: { flow } }))), want);
+  assert.deepEqual(names(readWorkflows(file({ response: { blueprint: { flow } } }))), want);
+  assert.throws(() => readWorkflows(file({ flow: [{ a: 1 }] })));
+});
+
+test('Make: an error status is hidden only when the setting is off and nothing reads the answer', () => {
+  const next = mod(4, 'slack:CreateMessage');
+  assert.deepEqual(makeResult(call(true), next), [['clear', undefined]]);
+  assert.match(makeResult(call(false), next)[0].join(' '), /^silent .*goes on to the next step/);
+  assert.match(makeResult(call(false))[0].join(' '), /^silent .*last step/);
+  assert.match(makeResult(call(false, { onerror: [{ id: 9, module: 'builtin:Break' }] }), next)[0].join(' '), /^silent .*Retry \(Break\)\) does not run/);
+  assert.equal(makeResult(call(undefined), next)[0][0], 'inconclusive');
+  assert.equal(makeResult(mod(2, 'http:MakeRequest', { mapper: { stopOnHttpError: true } }))[0][0], 'clear');
+  assert.equal(makeResult(mod(2, 'http:MakeRequest', { mapper: { stopOnHttpError: false } }))[0][0], 'silent');
+});
+
+test('Make: a later step that looks at the answer makes the result unsure', () => {
+  const filter = (a) => ({ name: 'ok', conditions: [[{ a, b: '1', o: 'exist' }]] });
+  assert.equal(makeResult(call(false), mod(4, 'slack:CreateMessage', { filter: filter('{{2.data.id}}') }))[0][0], 'inconclusive');
+  assert.equal(makeResult(call(false), mod(4, 'slack:CreateMessage', { filter: filter('{{12.data.id}}') }))[0][0], 'silent');
+  assert.equal(makeResult(call(false), mod(4, 'util:SetVariable2', { mapper: { value: '{{if(2.statusCode = 200; 1; 2)}}' } }))[0][0], 'inconclusive');
+  assert.equal(makeResult(mod(3, 'builtin:BasicRouter', { routes: [{ flow: [call(false)] }, { flow: [mod(5, 'slack:CreateMessage', { filter: filter('{{2.statusCode}}') })] }] }))[0][0], 'silent', 'another route cannot protect this one');
+});
+
+test('Make: only known public app names reach Exa, and only Make shapes are offered', async () => {
+  const S = 'secret-1234';
+  const workflows = make(call(false, { mapper: { url: `https://${S}.example`, data: S }, metadata: { designer: { name: S } } }), mod(7, `app#${S}:Do`), mod(8, `${S}:Do`), mod(9, 'slack:CreateMessage'));
+  const sent = [];
+  const { incidents } = await discover(workflows, { key: 'k', fetcher: async (_u, r) => { sent.push(r.body); return Response.json({ results: [{ url: 'https://example.com/m', summary: JSON.stringify({ relevant: true, title: 'Hidden 404', shape: 'make-http-error', status: 404, body: 'not json' }) }] }); } });
+  assert.equal(sent.length, 2);
+  assert.ok(!sent.join().includes(S) && !sent.join().includes('n8n') && !sent.join().includes('http-retry'));
+  assert.equal(incidents.length, 1);
+  const results = checkMake(plan(workflows, [...loadLibrary(), ...incidents]).pairs);
+  const text = toText({ title: 'T', engine: 'Make', results, untested: [], reading: [] });
+  assert.equal(text.match(/WRONG, NO ERROR/g).length, 1);
+  assert.match(text, /93594\n\s+https:\/\/example\.com\/m/);
 });

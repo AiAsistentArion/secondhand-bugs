@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { SHAPES } from './shapes.mjs';
 
 const LIMIT = 10_000;
-const FAILS = ['http-error-route', 'http-retry-batch'];
+const FAILS = ['http-error-route', 'http-retry-batch', 'make-http-error'];
 // Pages sometimes show a real key. It must not end up in a report or in the library.
 const SECRET = /(token|secret|passw|api_?-?key|authorization|cookie)\w*\\*"\s*:\s*\\*"[^"\\]{8,}|\b(bearer\s+|eyJ[\w-]+\.eyJ|sk-|ghp_|xox[bp]-)[\w.-]{8,}/i;
 const text = (v, max = 500) => typeof v === 'string' && v.length > 0 && v.length <= max;

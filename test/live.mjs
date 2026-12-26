@@ -12,10 +12,10 @@ test('every incident gets a clear answer from a real n8n', { timeout: 300_000 },
   try {
     t.diagnostic(`n8n ${await engine.version()}`);
     const workflows = readWorkflows(fileURLToPath(new URL('../examples/orders.json', import.meta.url)));
-    const results = await check(plan(workflows, loadLibrary()).pairs, engine);
+    const results = await check(plan(workflows, loadLibrary().filter((i) => !i.shape.startsWith('make-'))).pairs, engine);
     for (const r of results) t.diagnostic(`${r.incident.id} on "${r.node.name}": ${r.status}`);
     assert.equal(results.length, 12);
-    assert.equal(new Set(results.map((r) => r.incident.id)).size, loadLibrary().length, 'an incident was never tried');
+    assert.equal(new Set(results.map((r) => r.incident.id)).size, loadLibrary().filter((i) => !i.shape.startsWith('make-')).length, 'an incident was never tried');
     assert.ok(results.every((r) => r.status !== 'inconclusive'), 'an ordinary case failed');
   } finally {
     engine.close();

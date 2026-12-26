@@ -58,10 +58,17 @@ export function buildWorkflow(pairs, mock) {
 
 // The control decides whether the test itself can be trusted.
 export function verdict(trigger, control) {
+  if (trigger.result === 'unknown') return { status: 'inconclusive', detail: trigger.detail };
   if (control.result !== 'pass') return { status: 'inconclusive', detail: `the ordinary case failed too: ${control.detail}` };
   if (trigger.result === 'pass') return { status: 'clear' };
   return { status: trigger.result === 'silent' ? 'silent' : 'stops', detail: trigger.detail };
 }
+
+// Make cannot run on this computer, so these tests follow its documented rules instead.
+export const checkMake = (pairs) => pairs.map((pair) => {
+  const [trigger, control] = ['trigger', 'control'].map((side) => SHAPES[pair.incident.shape].judge(null, pair.incident[side], pair.node));
+  return { ...pair, ...verdict(trigger, control) };
+});
 
 export async function check(pairs, engine, batch = 60) {
   const mock = await startMock();

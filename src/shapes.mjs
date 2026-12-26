@@ -1,6 +1,7 @@
 // A "shape" is one kind of failure we know how to reproduce safely.
 // Incidents only supply data for a shape. They can never supply code, addresses or settings.
 import { hasExpression } from './workflow.mjs';
+import { answerIn } from './make.mjs';
 
 const isHttp = (n) => n.type === 'n8n-nodes-base.httpRequest' && n.version >= 3;
 const responseOptions = (n) => n.parameters.options?.response?.response ?? {};
@@ -131,6 +132,15 @@ export const SHAPES = {
       if (got.length === want.size && got.every((v) => want.has(v)) && new Set(got).size === got.length) return ok();
       return silent(`${given.values.length} items in, ${want.size} different, ${got.length} came out`);
     },
+  },
+  'make-http-error': {
+    tool: 'make',
+    node: 'make:http',
+    about: 'The service answers with an error status. Make must treat it as an error.',
+    search: 'Make.com HTTP module returned an error status but the scenario continued as success, error handler not triggered',
+    ordinary: () => ({ status: 200, body: '{"ok":true}' }),
+    applies: (n) => n.short === 'make:http',
+    judge: (_run, given, node) => answerIn(node, given.status),
   },
 };
 

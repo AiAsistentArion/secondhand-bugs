@@ -1,0 +1,9 @@
+{
+  "id": "make-forum-93594",
+  "title": "The service answers with an error, and Make counts it as success",
+  "source": "https://community.make.com/t/http-request-returns-status-500-but-error-handling-not-triggered/93594",
+  "reported": "2025-10-08",
+  "shape": "make-http-error",
+  "trigger": { "status": 500, "body": "{\"error\":\"server error\"}" },
+  "control": { "status": 200, "body": "{\"ok\":true}" }
+}

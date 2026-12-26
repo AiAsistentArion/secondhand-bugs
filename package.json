@@ -2,7 +2,7 @@
   "name": "secondhand-bugs",
   "version": "0.1.0",
   "private": true,
-  "description": "Tests your n8n workflow against failures other people already reported.",
+  "description": "Tests your n8n workflow or Make scenario against failures other people already reported.",
   "type": "module",
   "bin": { "secondhand-bugs": "bin/secondhand-bugs.mjs" },
   "files": ["bin", "src", "incidents"],

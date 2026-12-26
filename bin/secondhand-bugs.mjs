@@ -4,16 +4,20 @@ import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readWorkflows } from '../src/workflow.mjs';
 import { loadLibrary } from '../src/incidents.mjs';
-import { plan, check } from '../src/check.mjs';
+import { plan, check, checkMake } from '../src/check.mjs';
+import { RULES } from '../src/make.mjs';
 import { openEngine } from '../src/engine.mjs';
 import { discover, queries } from '../src/exa.mjs';
 import { toHtml, toText, summary } from '../src/report.mjs';
 
-const HELP = `secondhand-bugs: tests your n8n workflow against failures other people already reported.
+const HELP = `secondhand-bugs: tests your n8n workflow or Make scenario against failures other people already reported.
 
   secondhand-bugs workflow.json              use the incidents that come with secondhand-bugs
   secondhand-bugs workflow.json --search     also search the web with Exa (needs EXA_API_KEY)
   secondhand-bugs workflow.json --show-search  print what would be sent to Exa, and send nothing
+
+n8n steps run in a real n8n. Make cannot run on your computer, so Make steps are
+worked out from Make's documentation. The report says which one it is.
 
   --n8n <path>      the n8n program to test with (default: n8n)
   --html <file>     also save the report as a web page
@@ -47,14 +51,17 @@ async function main() {
   }
 
   const { pairs, untested } = plan(workflows, incidents);
-  const engine = openEngine(o.n8n);
-  try {
-    const n8n = await engine.version();
-    const results = pairs.length ? await check(pairs, engine) : [];
-    const data = { title: `secondhand-bugs: ${workflows.length === 1 ? workflows[0].name : basename(positionals[0])}`, n8n, results, untested, reading };
+  const report = (engine, results) => {
+    const data = { title: `secondhand-bugs: ${workflows.length === 1 ? workflows[0].name : basename(positionals[0])}`, engine, results, untested, reading };
     console.log(toText(data));
     if (o.html) { writeFileSync(o.html, toHtml(data)); console.log(`\nSaved ${o.html}`); }
     return summary(data).hits ? 1 : 0;
+  };
+  if (workflows[0].tool === 'make') return report(RULES, checkMake(pairs));
+  const engine = openEngine(o.n8n);
+  try {
+    const version = await engine.version();
+    return report(`n8n ${version}`, pairs.length ? await check(pairs, engine) : []);
   } finally {
     engine.close();
   }
